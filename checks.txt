@@ -1,0 +1,13 @@
+=== PC-090645 Deterministic Exact Verification ===
+[OK] Section 1: BCC-Kuhn Delaunay isomorphism, |St2|=36, deg=92, Apex-Fan rule (63/63 even sets).
+[OK] Section 2: Exact dependence cones |V(E_t2)|=46, |V(E_t1)|=101, |F_t1|=204, |F_t3|=|Faces([-3,0]^3)|=1224.
+[OK] Section 3: k=1 (T=1), k=2 (canon=552, V1=1029, V2=0), (2,2) coll=2352 (surv V3=0), k=3 (canon=34624, V1=114837+1301, V2=29886, V3=0), disjoint (3,2) coll=427026.
+[OK] Section 4: Tree DP self-test passed; on B=[-3,0]^3 (N=1224): M2=41157, M4_polar=24098808, M5_polar=3781803288, M6_polar=621369715986, M4_conn=290747547, M7_conn=1215504550854078.
+[OK] Section 5: Polar-witness RG counts C2_sv=105735, C3_sv=323770048, C2_blk=2054010, C3_blk=24134045000.
+[OK] Section 6: Exact rational certificate at p_0 = 3/12500 (= 2.400000e-04):
+       q_3(p_0)      = 8.5469694893e-08
+       p_1(p_0)      = 1.6688237619e-07  (C2_blk*p_1 = 0.342778)
+       p_6(p_0)      = 6.6665934580e-22  (eta = 1.369325e-15 < 10^-14)
+       W_tail        = 382670528627866
+       max_m (Mw)_m/w_m <= 0.43870132 <= 1/2 < 1  (ALL m in {-1a,-1b,0,1,...,inf})
+=== ALL CHECKS PASSED ===

@@ -1,0 +1,35 @@
+=== Lean 4.35.0 Version ===
+Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
+=== Compiling PC90645.lean ===
+=== Running leanchecker --verbose PC90645 ===
+replaying PC90645
+=== Checking Axioms ===
+'PC90645.phiBcc_mem_bcc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.phiBccInv_left' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.phiBccInv_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.phiBcc_sweep_dot' depends on axioms: [propext, Quot.sound]
+'PC90645.delaunay_empty_circumsphere' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.even_subset_count' does not depend on any axioms
+'PC90645.apex_fan_sweep_valid' depends on axioms: [propext]
+'PC90645.apex_new_vertex_polar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.polar_past_cone_iter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.polar_simplex_subadditive' depends on axioms: [propext, Quot.sound]
+'PC90645.block_rounding_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.four_witness_dichotomy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.tblk_le_bound' depends on axioms: [propext, Quot.sound]
+'PC90645.rg_doubly_exponential_decay' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.rg_exponential_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.deg_shell_down_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.minimal_path_induction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.q3_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p1_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p2_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p3_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p4_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p5_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p6_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.eta6_le_ub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.vitali_finite_rows_contraction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.vitali_infinite_tail_rows_contraction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC90645.p0_exceeds_target' depends on axioms: [propext, Classical.choice, Quot.sound]
+=== LEAN 4.35.0 VERIFICATION PASSED ===

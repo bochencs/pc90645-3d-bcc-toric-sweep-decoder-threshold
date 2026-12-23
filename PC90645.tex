@@ -1,0 +1,745 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\St}{\mathrm{St}}
+\newcommand{\diam}{\mathrm{diam}}
+\newcommand{\im}{\mathrm{im}}
+\newcommand{\supp}{\mathrm{supp}}
+\newcommand{\cdia}[1]{\Diamond(#1)}
+\newcommand{\Prb}{\mathbb{P}}
+
+\title{A Provable Threshold Bound $p_{\mathrm{th}} \ge 2.4 \times 10^{-4}$ for the Sweep Decoder on the 3D Toric Code}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that the Sweep Decoder for the three-dimensional toric code with qubits on triangular faces of the body-centered cubic (bcc) lattice and perfect syndrome extraction has error-correction threshold
+\[
+  p_{\mathrm{th}} \;\ge\; \frac{3}{12500} \;=\; 2.4 \times 10^{-4},
+\]
+improving the previously proved lower bound $3.46 \times 10^{-16}$ of Kubica and Preskill by nearly twelve orders of magnitude and exceeding the $10^{-4}$ milestone by a factor of $2.4$.
+The proof introduces four new ingredients:
+(i) an explicit isomorphism mapping the Delaunay triangulation of the bcc lattice $(2\Z)^3 \cup (2\Z+1)^3$ with sweep direction $(1,1,1)$ to the Kuhn triangulation of $\Z^3$, together with a canonical $S_3$-symmetric member of the Sweep Rule family---the \emph{Apex-Fan Sweep Rule};
+(ii) an \emph{Exact Four-Polar Past-Cone Lemma} showing that the Apex-Fan dynamics is dominated pointwise by four monotone polar coordinates with zero positive coordinate spread, which yields both a sharp hybrid renormalization group (one single-vertex polar step followed by a $5$-scale block recursion) and exact 4-polar bitmask dynamic programming bounds for small clusters;
+(iii) an exact $t=1$ \emph{Collision-Vertex Theorem} showing that all $2{,}352$ vertex-disjoint $(2,2)$-cluster collisions vanish by $t=3$ and reducing $(3,2)$-collisions by more than two orders of magnitude; and
+(iv) a \emph{Spacetime Homology Peeling} and \emph{Vitali Greedy Packing} argument that certifies zero logical error via an exact rational infinite-dimensional operator contraction without square-root or van den Berg--Kesten losses.
+Every finite combinatorial count and exact rational inequality is deterministically verified from scratch in under seven seconds by a pure Python 3 standard-library script (\texttt{check.py}), and the core geometric, algebraic, combinatorial, and infinite-operator theorems are independently machine-checked in Lean~4.35.0 (\texttt{PC90645.lean}) with zero \texttt{sorry} and only standard axioms.
+\end{abstract}
+
+\section{Introduction and Main Theorem}
+\label{sec:intro}
+
+The Sweep Decoder of Kubica and Preskill~\cite{KubicaPreskill2019} is a strictly local cellular-automaton decoder for topological codes in $d \ge 3$ dimensions, generalizing Toom's rule~\cite{Toom1980} to arbitrary causal triangulations.
+For the three-dimensional toric code on the body-centered cubic (bcc) lattice with qubits on triangular faces, $X$-stabilizers on edges, and independent Pauli $Z$ errors of probability $p$ under perfect syndrome extraction, Kubica and Preskill~\cite[Theorem~3 and Appendix~D]{KubicaPreskill2019} proved a non-zero threshold lower bound using a recursive Bravyi--Haah--G\'acs chunk decomposition~\cite{GacsReif1988,Harrington2004,BravyiHaah2013}:
+\[
+  p^*_{\mathrm{th}}
+  \;=\;
+  \frac{1}{\bigl((2Q)^d c_B\bigr)^2 \max_v |\St_2(v)|},
+  \qquad Q = 6 c_D c_P.
+\]
+With $d = 3$, $c_B = 24$, $c_D = 2$, $c_P = 3$, and $|\St_2(v)| = 36$, this evaluates to $p^*_{\mathrm{th}} \approx 3.46 \times 10^{-16}$.
+Because every $3$-dimensional causal triangulation satisfies $c_D \ge 1$ and $c_P \ge 3$, the formula cannot exceed $1.3 \times 10^{-11}$ even under the best conceivable constants, whereas Monte Carlo simulations~\cite{KubicaPreskill2019,VasmerBrowneKubica2021} indicate a threshold near $0.0785$.
+
+The bottleneck in~\cite{KubicaPreskill2019} is the factor $((2Q)^3 c_B)^2$ coming from covering balls of radius $Q^n$ by balls of radius $Q^{n-1}/2$ via the van den Berg--Kesten inequality~\cite{VanDenBergKesten1985} at every scale, together with ignoring the directional geometry of the Sweep Rule and small-scale error cancellation.
+In this paper we bypass the isotropic chunk-covering recursion completely and establish a threshold bound above $2.4 \times 10^{-4}$ for an explicit rule in the Kubica--Preskill Sweep Rule family.
+
+\subsection{Setting and Statement of the Main Result}
+
+Let $V_{\mathrm{bcc}} := (2\Z)^3 \cup (2\Z+1)^3 \subset \R^3$ be the bcc vertex lattice equipped with its canonical Delaunay triangulation (the disphenoid tetrahedral honeycomb) and sweep direction $\vec{t} = (1,1,1)$.
+Let $\mathcal{L} = V_{\mathrm{bcc}} / \Gamma$ be any periodic quotient forming a triangulation of the $3$-torus with linear size (shortest non-contractible graph-path length) $L := \min_{0 \neq \gamma \in \Gamma} d_{\mathcal{L}}(0, \gamma)$ and $|\Delta_0(\mathcal{L})| = \mathrm{poly}(L)$ (for instance, the standard cubic-axis $3$-torus $V_{\mathrm{bcc}} / (2L\Z)^3$ has $|\Delta_0(\mathcal{L})| = 2L^3$ and linear size $L$).
+Place one qubit on each triangular face $f \in \Delta_2(\mathcal{L})$.
+Each qubit independently suffers a Pauli $Z$ error with probability $p \in [0,1]$, producing a random error subset $\epsilon \subseteq \Delta_2(\mathcal{L})$ and perfect $X$-syndrome $\sigma^{(0)} = \partial_2 \epsilon \in C_1(\mathcal{L};\F_2)$.
+
+At each discrete step $t = 0, 1, \dots, T_{\max}-1$, the Sweep Decoder simultaneously applies a local Sweep Rule $\varphi$ from the family of~\cite[Appendix~B]{KubicaPreskill2019} at every trailing vertex of $\sigma^{(t)}$, flipping the faces $\rho^{(t)} = \sum_u \varphi(u) \in C_2(\mathcal{L};\F_2)$ and updating $\sigma^{(t+1)} = \sigma^{(t)} + \partial_2 \rho^{(t)}$.
+The decoder halts when $\sigma^{(t)} = 0$ or $t = T_{\max}$.
+Decoding succeeds if $\sigma^{(t)} = 0$ for some $t \le T_{\max}$ and the accumulated correction $\rho = \sum_{s=0}^{t-1} \rho^{(s)}$ satisfies $\epsilon + \rho \in \im\,\partial_3$ (no logical error); otherwise decoding fails.
+
+\begin{theorem}[Main Theorem]
+\label{thm:main}
+Consider the $3$D toric code on any family of periodic bcc triangulations $\mathcal{L} = V_{\mathrm{bcc}}/\Gamma$ of the $3$-torus with growing linear size $L \to \infty$ and $|\Delta_0(\mathcal{L})| = \mathrm{poly}(L)$, decoded by the Sweep Decoder with the Apex-Fan Sweep Rule (Definition~\ref{def:apexfan}) and time budget $T_{\max} = t_{m^*} < \frac{9}{40} L = O(L)$.
+Then for every error rate $p \le p_0 := \frac{3}{12500} = 2.4 \times 10^{-4}$, the decoding failure probability satisfies
+\[
+  \Prb_p[\mathrm{fail}]
+  \;\le\;
+  |\Delta_0(\mathcal{L})| \cdot \exp\bigl(-c\, L^{\frac{1}{2}\log_5 2}\bigr)
+  \;\xrightarrow{L \to \infty}\; 0
+\]
+for an explicit constant $c > 0$ (where $\frac{1}{2}\log_5 2 \approx 0.2153$).
+In particular, the threshold of the Sweep Decoder satisfies
+\[
+  p_{\mathrm{th}} \;\ge\; 2.4 \times 10^{-4}.
+\]
+\end{theorem}
+
+\paragraph{Organization.}
+Section~\ref{sec:geometry} constructs the BCC-to-Kuhn isomorphism, defines the Apex-Fan Sweep Rule, proves its legality in the Kubica--Preskill family, and establishes the Exact Four-Polar Past-Cone Lemma and exact backward dependence cones.
+Section~\ref{sec:stage1} proves the Stage~1 bound on $q_3(p) := \Prb_p[0 \in V_3]$ via exact $k \le 3$ cluster dynamics, the $t=1$ Collision-Vertex Theorem, and 4-polar bitmask dynamic programming on spanning trees.
+Section~\ref{sec:stage2} establishes Stage~2 (termination by $T_{\max} = O(L)$) through a hybrid single-vertex plus $5$-scale block polar renormalization group.
+Section~\ref{sec:stage3} proves Stage~3 (zero logical error) via Spacetime Homology Peeling, Vitali Greedy Packing, and an exact rational infinite-dimensional operator contraction certificate.
+Section~\ref{sec:verification} summarizes the deterministic Python verification and the Lean~4.35.0 formalization.
+
+\section{Lattice Geometry, Apex-Fan Sweep Rule, and Four-Polar Domination}
+\label{sec:geometry}
+
+\subsection{Isomorphism Between the BCC Delaunay Triangulation and the Kuhn Triangulation}
+
+Define the primitive bcc basis vectors
+\[
+  e_1 = (1, 1, -1), \qquad e_2 = (1, -1, 1), \qquad e_3 = (-1, 1, 1)
+\]
+and the linear map $\Phi : \Z^3 \to \R^3$,
+\[
+  \Phi(x, y, z) \;=\; x e_1 + y e_2 + z e_3 \;=\; (x + y - z,\; x - y + z,\; -x + y + z).
+\]
+
+\begin{lemma}[BCC-to-Kuhn Isomorphism]
+\label{lem:bcc_iso}
+The map $\Phi$ satisfies the following properties:
+\begin{enumerate}[label=(\roman*)]
+  \item $\Phi$ is a group isomorphism $\Z^3 \xrightarrow{\sim} V_{\mathrm{bcc}} = (2\Z)^3 \cup (2\Z+1)^3$ with explicit inverse $\Phi^{-1}(a,b,c) = \bigl(\frac{a+b}{2}, \frac{a+c}{2}, \frac{b+c}{2}\bigr)$.
+  \item Under $\Phi$, the Kuhn (Freudenthal) triangulation of $\Z^3$, whose $3$-simplices are
+  \[
+    \Delta_\pi(u) = \{ u,\; u + \hat{e}_{\pi(1)},\; u + \hat{e}_{\pi(1)} + \hat{e}_{\pi(2)},\; u + \hat{e}_1 + \hat{e}_2 + \hat{e}_3 \},
+    \qquad u \in \Z^3,\; \pi \in S_3,
+  \]
+  maps to the unique Delaunay triangulation of $V_{\mathrm{bcc}}$ (the disphenoid tetrahedral honeycomb). Every vertex has $|\St_1(v)| = 14$, $|\St_2(v)| = 36$, $|\St_3(v)| = 24$, and every triangular face shares at least one vertex with exactly $92$ other triangular faces.
+  \item For every $(x, y, z) \in \Z^3$ and sweep direction $\vec{t} = (1, 1, 1)$,
+  \[
+    \vec{t} \cdot \Phi(x, y, z) \;=\; x + y + z.
+  \]
+  Consequently, an edge $(u, u + \delta)$ of the Kuhn triangulation is directed strictly forward along $\vec{t}$ if and only if $\delta \in F := \{0, 1\}^3 \setminus \{(0,0,0)\}$ ($|F| = 7$).
+  The causal partial order $\preceq$ on $\Z^3$ is the standard product order ($u \preceq w \iff w - u \in \Z_{\ge 0}^3$), and for every finite $V \subset \Z^3$ the causal diamond is the axis-aligned integer box
+  \[
+    \cdia{V} \;=\; \prod_{j=1}^3 \bigl[\min_{v \in V} v_j,\; \max_{v \in V} v_j\bigr] \cap \Z^3.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) For any $(x,y,z) \in \Z^3$, the three coordinates of $\Phi(x,y,z)$ are all congruent to $x+y+z \pmod 2$, hence $\Phi(\Z^3) \subseteq V_{\mathrm{bcc}}$. Conversely, if $(a,b,c) \in V_{\mathrm{bcc}}$, then $a \equiv b \equiv c \pmod 2$, so $a+b$, $a+c$, and $b+c$ are even, giving $\Phi^{-1}(a,b,c) \in \Z^3$ and $\Phi(\Phi^{-1}(a,b,c)) = (a,b,c)$.
+
+(ii) By $S_3$ coordinate symmetry and translation invariance, it suffices to check the reference simplex $\Phi(\Delta_{\mathrm{id}}(0)) = \{(0,0,0), (1,1,-1), (2,0,0), (1,1,1)\}$. Its six edges have Euclidean lengths $\sqrt{3}, \sqrt{3}, \sqrt{3}, \sqrt{3}, 2, 2$ (a tetragonal disphenoid). Its circumsphere has center $(1, \frac{1}{2}, 0)$ and squared radius $\frac{5}{4}$. Scaling by $2$, any $(a,b,c) \in V_{\mathrm{bcc}}$ satisfies $(2a-2)^2 + (2b-1)^2 + (2c)^2 \ge 5$, with equality precisely at the four vertices of $\Phi(\Delta_{\mathrm{id}}(0))$ (verified both in \texttt{check.py} and in Lean theorem \texttt{delaunay\_empty\_circumsphere}). Thus the Kuhn simplices form the unique Delaunay triangulation of $V_{\mathrm{bcc}}$.
+At each vertex $u \in \Z^3$, the forward triangles in $\St_2(u) \cap \uparrow(u)$ are indexed by pairs $(d_1, d_2) \in F \times F$ with $d_1 < d_2$ in the product order: there are $3 \cdot 2 = 6$ pairs of weights $(1,2)$, $3$ of weights $(1,3)$, and $3$ of weights $(2,3)$, for $12$ forward triangles per vertex. Since each triangle has $3$ vertices, $|\St_2(u)| = 3 \cdot 12 = 36$; similarly $|\St_1(u)| = 2 \cdot 7 = 14$ and $|\St_3(u)| = 4 \cdot 6 = 24$. Direct counting around $u = 0$ verifies that each triangle has exactly $92$ vertex-sharing neighbors.
+
+(iii) Since $\vec{t} \cdot e_j = 1$ for $j = 1, 2, 3$, linearity yields $\vec{t} \cdot \Phi(x,y,z) = x+y+z$. Every edge of the Kuhn triangulation has displacement $\pm \delta$ with $\delta \in F$, for which $\delta_1 + \delta_2 + \delta_3 \in \{1, 2, 3\} > 0$. Since the standard basis vectors $(1,0,0), (0,1,0), (0,0,1)$ lie in $F$, there is a causal path from $u$ to $w$ iff $w - u \in \Z_{\ge 0}^3$. The coordinate-wise $\min$ and $\max$ formulas for $\inf V$, $\sup V$, and $\cdia{V}$ follow immediately.
+\end{proof}
+
+Henceforth we identify $V_{\mathrm{bcc}}$ with $\Z^3$ via $\Phi^{-1}$. Each triangular face $f = \{u, u+d_1, u+d_2\}$ ($0 < d_1 < d_2 \le (1,1,1)$) has a unique minimal vertex, called its \emph{anchor} $\inf(f) = u \in \Z^3$.
+For any periodic quotient $\mathcal{L} = \Z^3 / \Gamma$ of linear size $L = \min_{0 \neq \gamma \in \Gamma} d_{\Z^3}(0, \gamma)$, every step of a path changes each coordinate by at most $1$ and changes all coordinates with the same sign, whence $\|v - u\|_\infty \le d_{\Z^3}(u, v) \le 2 \|v - u\|_\infty$.
+Thus the $\ell_\infty$-injectivity radius of $\Gamma$ satisfies
+\begin{equation}
+  \label{eq:rinj}
+  R_{\mathrm{inj}} \;:=\; \min_{0 \neq \gamma \in \Gamma} \|\gamma\|_\infty \;\in\; \bigl[\tfrac{L}{2},\; L\bigr].
+\end{equation}
+Whenever a set of integer points (or face anchors) lies in a cube of $\ell_\infty$-width strictly less than $R_{\mathrm{inj}}$, the covering map $\pi : \Z^3 \to \mathcal{L}$ restricts to an injection on that set.
+
+\subsection{The Apex-Fan Sweep Rule}
+
+Given a $1$-cycle $\sigma \in \im\,\partial_2 \subset C_1(\Z^3; \F_2)$, let $V(\sigma) := \Delta_0(\sigma)$ denote the set of vertices incident to at least one edge of $\sigma$.
+A vertex $u \in V(\sigma)$ is \emph{trailing} if no backward edge $(u - d, u)$ ($d \in F$) belongs to $\sigma$; equivalently, $\sigma|_u = \{ (u, u+d) : d \in S \}$ for a non-empty subset $S \subseteq F$.
+Because $\sigma$ is a $1$-cycle, every vertex has even degree in $\sigma$, so $|S| \in \{2, 4, 6\}$ ($63$ possible subsets $S$).
+
+\begin{definition}[Apex-Fan Sweep Rule]
+\label{def:apexfan}
+Let $u$ be a trailing vertex of $\sigma$ with forward edge direction set $S \subseteq F$ ($|S| \in \{2, 4, 6\}$), and let $m := \sup S = (\max_{d \in S} d_1, \max_{d \in S} d_2, \max_{d \in S} d_3) \in F$ (the bitwise OR of $S$).
+The \emph{Apex-Fan Sweep Rule} flips the set of forward triangles
+\[
+  \varphi(u) \;:=\; \{ \tau_{u, d, m} : d \in S \setminus \{m\} \} \;\subseteq\; \St_2(u) \cap \uparrow(u),
+\]
+where $\tau_{u, d, m} = \{u,\, u+d,\, u+m\}$.
+\end{definition}
+
+\begin{proposition}[Legality and Vertex Economy]
+\label{prop:apex_valid}
+The Apex-Fan Sweep Rule is a deterministic, $S_3$-symmetric member of the Kubica--Preskill Sweep Rule family~\cite[Appendix~A(ii) and Appendix~B]{KubicaPreskill2019}. Specifically, for every trailing vertex $u$ and every non-empty even subset $S \subseteq F$:
+\begin{enumerate}[label=(\roman*)]
+  \item Every $\tau_{u, d, m} \in \varphi(u)$ is a valid triangle in $\St_2(u) \cap \uparrow(u)$.
+  \item $(\partial_2 \varphi(u))|_u = \sigma|_u$.
+  \item $\cdia{\varphi(u)} = \cdia{\partial_2 \varphi(u)} = \cdia{\sigma|_u}$.
+  \item $\Delta_0(\varphi(u)) \subseteq \{u\} \cup \{u+d : d \in S\} \cup \{u+m\}$. In particular, the only vertex of $\varphi(u)$ that can lie outside $V(\sigma)$ is the single apex vertex $u + m$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) For every $d \in S \setminus \{m\}$, we have $0 < d < m \le (1,1,1)$ in the product order, so $\tau_{u,d,m}$ is a Kuhn triangle in $\St_2(u) \cap \uparrow(u)$.
+(ii) Each triangle $\tau_{u,d,m}$ contributes the two edges $(u, u+d)$ and $(u, u+m)$ incident to $u$. Hence each edge $(u, u+d)$ ($d \in S \setminus \{m\}$) occurs once, while $(u, u+m)$ occurs $|S \setminus \{m\}|$ times. Since $|S|$ is even, $|S \setminus \{m\}|$ is odd iff $m \in S$, so $(\partial_2 \varphi(u))|_u = \{(u, u+d) : d \in S\} = \sigma|_u$.
+(iii) Every vertex of $\varphi(u)$ lies between $u$ and $u + m = \sup(\sigma|_u)$, so $\sigma|_u \subseteq \partial_2 \varphi(u)$ and $\Delta_0(\partial_2 \varphi(u)) \subseteq \Delta_0(\varphi(u)) \subseteq \cdia{\sigma|_u}$, forcing $\cdia{\varphi(u)} = \cdia{\partial_2 \varphi(u)} = \cdia{\sigma|_u}$.
+(iv) Immediate from the definition of $\varphi(u)$.
+All four properties are also independently verified exhaustively over all $63$ even subsets in \texttt{check.py} and in Lean theorem \texttt{apex\_fan\_sweep\_valid}.
+\end{proof}
+
+\subsection{Exact Four-Polar Past-Cone Lemma and Dependence Cones}
+
+Let $V_t := \Delta_0(\sigma^{(t)}) \subseteq \Z^3$ denote the set of active syndrome vertices at time $t \ge 0$ under the Apex-Fan Sweep Rule.
+Because the Apex-Fan rule creates at most the single apex vertex $u + m$ at any trailing vertex $u$, the evolution of $V_t$ obeys a sharp directional domination inequality with \emph{zero} positive coordinate expansion.
+
+\begin{lemma}[Exact Four-Polar Past-Cone Lemma]
+\label{lem:polar_past_cone}
+For every $t \ge 0$ and every vertex $w \in V_{t+1}$:
+\begin{enumerate}[label=(\roman*)]
+  \item There exists $u_0 \in V_t$ with $w - u_0 \in F = \{0,1\}^3 \setminus \{0\}$ (so $u_0 \preceq w$ and $\sum_{j=1}^3 (w_j - u_{0,j}) \ge 1$).
+  \item For each coordinate $k \in \{1, 2, 3\}$, there exists $u_k \in V_t$ with $w - u_k \in \{0,1\}^3$ and $(u_k)_k = w_k$.
+\end{enumerate}
+Consequently, for every $t_0 \ge 0$, every $\Delta t \ge 0$, and every $v \in V_{t_0 + \Delta t}$, there exist four vertices $y_0, y_1, y_2, y_3 \in V_{t_0}$ such that $v - y_i \in [0, \Delta t]^3$ for $i \in \{0,1,2,3\}$,
+\begin{equation}
+  \label{eq:polar_cor}
+  \sum_{j=1}^3 (v_j - y_{0,j}) \;\ge\; \Delta t,
+  \qquad\text{and}\qquad
+  (y_k)_k = v_k \quad (k = 1, 2, 3).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Let $w \in V_{t+1}$.
+To prove (i), distinguish three cases.
+If $w \notin V_t$, then $w$ belongs to $\Delta_0(\varphi(u))$ for some trailing vertex $u \in V_t$ with $w \neq u$, so $u_0 := u$ satisfies $w - u_0 \in F$.
+If $w \in V_t$ and $w$ is not trailing at time $t$, then $\sigma^{(t)}$ contains a backward edge $(u_0, w)$ with $u_0 \in V_t$ and $w - u_0 \in F$.
+If $w \in V_t$ and $w$ is trailing at time $t$, then $(\partial_2 \varphi(w))|_w = \sigma^{(t)}|_w$ removes all edges of $\sigma^{(t)}$ incident to $w$; since $w \in V_{t+1}$, some other trailing vertex $u_0 \in V_t \setminus \{w\}$ must flip a triangle containing $w$, whence $w - u_0 \in F$.
+
+To prove (ii), fix $k \in \{1, 2, 3\}$. If $w \in V_t$, take $u_k := w$, which satisfies $w - u_k = 0 \in \{0,1\}^3$ and $(u_k)_k = w_k$.
+If $w \notin V_t$, then by Proposition~\ref{prop:apex_valid}(iv), $w = u + m$ for a trailing vertex $u \in V_t$ with forward set $S \subseteq F$ and $m = \sup S$.
+If $m_k = 0$, take $u_k := u \in V_t$, giving $w - u_k = m \in \{0,1\}^3$ and $(u_k)_k = u_k = w_k$.
+If $m_k = 1$, then since $m = \sup S$, there exists $e \in S$ with $e_k = 1$; take $u_k := u + e \in V_t$.
+Since $e \le m$ coordinate-wise, $w - u_k = m - e \in \{0,1\}^3$, and $(u_k)_k = u_k + 1 = w_k$.
+
+Equation~\eqref{eq:polar_cor} follows by induction on $\Delta t$ (see Lean theorem \texttt{polar\_past\_cone\_iter}).
+\end{proof}
+
+\begin{lemma}[Exact Backward Dependence Cone]
+\label{lem:dep_cone}
+For every $v \in \Z^3$ and every $t \ge 0$, define the edge set
+\[
+  \mathcal{E}_t(v) \;:=\; \bigl\{ (a, d) \in \Z^3 \times F : a \in v + [-t-1, 0]^3,\; a + d \in v + [-t, 1]^3 \bigr\}.
+\]
+Then the indicator $\mathbf{1}[v \in V_t]$ is a deterministic function of $\sigma^{(0)} \cap \mathcal{E}_t(v)$, and hence depends only on the restriction of $\epsilon$ to faces whose anchors lie in $v + [-t-1, 0]^3$.
+Moreover, for $t = 3$ and $v = 0$, the exact set of faces influencing $\mathbf{1}[0 \in V_3]$ coincides with $\mathrm{Faces}(B)$, the set of all $N = 1{,}224$ faces having at least one vertex in $B := [-3, 0]^3$.
+\end{lemma}
+
+\begin{proof}
+Since $\mathcal{E}_0(v)$ contains all $14$ edges incident to $v$, $\mathbf{1}[v \in V_t]$ is determined by $\sigma^{(t)} \cap \mathcal{E}_0(v)$.
+For any $k \ge 0$ and any edge $e = (a, d) \in \mathcal{E}_k(v)$, a vertex $u$ can flip a triangle containing $e$ only if $u = a$ or $u = a - w$ for some $w \in F$ with $w + d \le (1,1,1)$.
+Clearly $u \le a \le v$. For each coordinate $j \in \{1,2,3\}$, if $a_j = v_j - k - 1$, then $a_j + d_j \ge v_j - k$ forces $d_j = 1$, which in turn forces $w_j = 0$, so $u_j = a_j = v_j - k - 1$. Otherwise $a_j \ge v_j - k$, so $u_j \ge a_j - 1 \ge v_j - k - 1$.
+Thus $u \in v + [-k-1, 0]^3$ in all cases.
+Every forward edge $(u, d')$ and backward edge $(u - d', d')$ incident to $u$ therefore lies in $\mathcal{E}_{k+1}(v)$.
+Hence $\sigma^{(s+1)} \cap \mathcal{E}_k(v)$ is a deterministic function of $\sigma^{(s)} \cap \mathcal{E}_{k+1}(v)$, and induction yields that $\mathbf{1}[v \in V_t]$ is determined by $\sigma^{(0)} \cap \mathcal{E}_t(v)$.
+By the identical coordinate-boundary argument, every triangle $f$ containing an edge $(a, d) \in \mathcal{E}_t(v)$ has anchor $\inf(f) \in v + [-t-1, 0]^3$.
+For $t = 3$ and $v = 0$, starting from the $14$ edges incident to $0$ and iterating the exact $1$-step edge-dependence map three times yields edge sets $E_{t_2}$ (at $t=2$, $|V(E_{t_2})| = 46$), $E_{t_1}$ (at $t=1$, $|V(E_{t_1})| = 101$), and $E_{t_0}$ (at $t=0$), whose incident faces equal $\mathrm{Faces}([-3,0]^3)$ ($1{,}224$ faces) identically (verified in \texttt{check.py}, Section~2).
+\end{proof}
+
+\section{Stage 1: Exact Small-Scale Survival, Collision Theorems, and Bitmask Tree Bounds}
+\label{sec:stage1}
+
+We now derive a rigorous polynomial upper bound on $q_3(p) := \Prb_p[0 \in V_3(\epsilon)]$ (computed on $\Z^3$, which agrees identically with $\mathcal{L}$ whenever $R_{\mathrm{inj}} > 4$).
+By Lemma~\ref{lem:dep_cone}, $0 \in V_3(\epsilon) \iff 0 \in V_3(\epsilon_B)$ where $\epsilon_B := \epsilon \cap \mathrm{Faces}(B)$ ($B = [-3,0]^3$, $| \mathrm{Faces}(B) | = 1{,}224$).
+Let $G_B$ be the vertex-sharing adjacency graph on $\mathrm{Faces}(B)$ (two faces in $\mathrm{Faces}(B)$ are adjacent iff they share a vertex in $\Z^3$).
+
+\subsection{Exact Dynamics for \texorpdfstring{$k \le 3$}{k <= 3} and the \texorpdfstring{$t=1$}{t=1} Collision-Vertex Theorem}
+
+Two faces are called \emph{vertex-connected} if they belong to the same connected component of the vertex-sharing graph on $\Delta_2(\Z^3)$.
+A connected $k$-face cluster $C$ is \emph{canonical} if its lexicographically smallest face (ordered by $(u_x, u_y, u_z, \mathrm{type})$) has anchor $0 = (0,0,0)$.
+Because lattice translations preserve this lexicographic order, every translation orbit of finite connected clusters has a unique canonical representative, and the number of clusters $C$ with $0 \in V_t(C)$ equals $\sum_{C \text{ canonical}} |V_t(C)|$.
+For any cluster $C$, let $T(C) := \min \{ t \ge 0 : \sigma^{(t)}(C) = 0 \}$ be its extinction time.
+
+\begin{proposition}[Exhaustive $k \le 3$ Dynamics and $t=1$ Collisions]
+\label{prop:small_clusters}
+Under the Apex-Fan Sweep Rule on $\Z^3$:
+\begin{enumerate}[label=(\roman*)]
+  \item ($k = 1$) Every single face $f$ has $T(\{f\}) = 1$, $\rho^{(0)}(\{f\}) = \{f\}$, and $f + \rho^{(0)}(\{f\}) = \emptyset$.
+  \item ($k = 2$) There are $552$ canonical connected $2$-face clusters. Every $2$-face cluster satisfies $T(C) \le 2$ (hence $V_2(C) = \emptyset$). Exactly $1{,}029$ connected $2$-face clusters satisfy $0 \in V_1(C)$: $1{,}017$ contain $0$ in $\Delta_0(C)$ and $12$ do not. Every such cluster has all face anchors in $[-2, 0]^3$ and all vertices in $[-2, 1]^3$.
+  \item (Exact $(2,2)$ Collision-Vertex Theorem) There are exactly $2{,}352$ unordered vertex-disjoint pairs $\{C_1, C_2\}$ of connected $2$-face clusters colliding at $0$ at $t=1$ (i.e., $0 \in V_1(C_1) \cap V_1(C_2)$). Of these, $1{,}014$ survive to $V_2$, and \emph{exactly $0$ survive to $V_3$} ($V_3(C_1 \sqcup C_2) = \emptyset$ for all $2{,}352$ pairs).
+  \item ($k = 3$) There are $34{,}624$ canonical connected $3$-face clusters. Every $3$-face cluster satisfies $T(C) \le 3$ (hence $V_3(C) = \emptyset$). Exactly $116{,}138$ connected $3$-face clusters satisfy $0 \in V_1(C)$ ($114{,}837$ contain $0$ in $\Delta_0(C)$ and $1{,}301$ do not), and $29{,}886$ satisfy $0 \in V_2(C)$.
+  \item (Exact $(3,2)$ Collision-Vertex Count) There are exactly $427{,}026$ vertex-disjoint pairs $(C_3, C_2)$ of a connected $3$-cluster and a connected $2$-cluster with $0 \in V_1(C_3) \cap V_1(C_2)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+All five statements are finite exhaustive enumerations over the $12$ face types anchored at $0$, verified deterministically from scratch in under one second by \texttt{check.py} (Section~3).
+Note that for (iii), if two vertex-disjoint $2$-clusters $C_1, C_2$ satisfy $V_1(C_1) \cap V_1(C_2) = \emptyset$, then they evolve independently at $t=0,1$ and vanish by $t=2$; thus any interacting $(2,2)$ pair must collide at some vertex $w \in V_1(C_1) \cap V_1(C_2)$, which by translation invariance reduces to $w = 0$.
+\end{proof}
+
+\subsection{Minimal-Configuration Case Analysis and Four-Polar Bitmask Tree Bounds}
+
+Suppose $0 \in V_3(\epsilon_B)$.
+Decompose $\epsilon_B$ into its vertex-connected components in $G_B$, and let $\epsilon' = C_1 \sqcup \dots \sqcup C_m \subseteq \epsilon_B$ be an inclusion-minimal union of vertex-connected components of $\epsilon_B$ satisfying $0 \in V_3(\epsilon')$.
+Because any size-$1$ component $\{f\}$ is vertex-disjoint from $\epsilon' \setminus \{f\}$ and satisfies $V_1(\{f\}) = \emptyset$, it evolves independently of $\epsilon' \setminus \{f\}$ and cannot contribute to $V_3(\epsilon')$; by minimality, every component $C_i$ of $\epsilon'$ has size $s_i := |C_i| \ge 2$.
+
+Define the $4$-bit polar mask $\mu(f) \in \{0, \dots, 15\}$ of each face $f \in \mathrm{Faces}(B)$ by setting:
+\begin{itemize}[noitemsep]
+  \item bit $0$ iff $\Delta_0(f)$ meets $\{0\} \times [-3,0]^2$;
+  \item bit $1$ iff $\Delta_0(f)$ meets $[-3,0] \times \{0\} \times [-3,0]$;
+  \item bit $2$ iff $\Delta_0(f)$ meets $[-3,0]^2 \times \{0\}$;
+  \item bit $3$ iff $\Delta_0(f)$ meets $\{v \in [-3,0]^3 : v_1 + v_2 + v_3 \le -3\}$.
+\end{itemize}
+By Lemma~\ref{lem:polar_past_cone} with $t_0 = 0, \Delta t = 3$, any connected cluster $C \subseteq \mathrm{Faces}(B)$ satisfying $0 \in V_3(C)$ must satisfy $\bigvee_{f \in C} \mu(f) = 15$ (all four bits set).
+Consequently, for $k \in \{4, 5, 6\}$, every connected $k$-cluster $C \subseteq \mathrm{Faces}(B)$ with $0 \in V_3(C)$ contains at least one spanning tree $T$ on $k$ vertices of $G_B$ whose vertex masks bitwise-OR to $15$.
+Summing over the $2$, $3$, and $6$ unlabeled tree isomorphism classes on $4$, $5$, and $6$ vertices via exact $16$-state bitmask dynamic programming (verified against brute force on a $12$-vertex tree containing all six shapes in \texttt{check.py}, Section~4) yields rigorous upper bounds $M_{4,\mathrm{polar}}$, $M_{5,\mathrm{polar}}$, and $M_{6,\mathrm{polar}}$ on the number of connected $k$-clusters in $G_B$ with mask $15$.
+Similarly, let $M_2$, $M_{4,\mathrm{conn}}$, and $M_{6,\mathrm{conn}}$ be the unfiltered spanning-tree upper bounds on connected $2$-, $4$-, and $6$-clusters in $G_B$.
+Since every connected $7$-cluster has a spanning tree with at least $2$ leaves and every connected $6$-cluster has at least $5$ internal edges, deleting a leaf yields
+\[
+  |\{\text{connected } 7\text{-clusters in } G_B\}|
+  \;\le\; \frac{6 D_{\max} - 10}{2}\, M_{6,\mathrm{conn}}
+  \;=\; 271\, M_{6,\mathrm{conn}} \;=:\; M_{7,\mathrm{conn}}
+\]
+(as $D_{\max} = 92$ in $G_B$).
+
+\begin{proposition}[Stage 1 Bound on $q_3(p)$]
+\label{prop:stage1}
+For every $p \in [0, 1]$,
+\begin{align}
+  q_3(p) \;:=\; \Prb_p[0 \in V_3]
+  \;\le\;& M_{4,\mathrm{polar}}\, p^4
+  \;+\; (M_{5,\mathrm{polar}} + T_{32})\, p^5 \nonumber\\
+  &+\; (M_{6,\mathrm{polar}} + T_{33} + T_{22,\mathrm{extra}} + T_{\ge 4, \ge 2})\, p^6
+  \;+\; M_{7,\mathrm{conn}}\, p^7,
+  \label{eq:q3_bound}
+\end{align}
+where the exact integer coefficients computed in \texttt{check.py} are listed in Table~\ref{tab:stage1}.
+At $p_0 = \frac{3}{12500} = 2.4 \times 10^{-4}$, this yields $q_3(p_0) \le 8.54697 \times 10^{-8} < \frac{8547}{10^{11}}$.
+\end{proposition}
+
+\begin{table}[t]
+\centering
+\caption{Exact integer coefficients in the Stage~1 upper bound~\eqref{eq:q3_bound} on $q_3(p) = \Prb_p[0 \in V_3]$, verified from scratch by \texttt{check.py} ($D_1 = |V(E_{t_1})| = 101$, $D_2 = |V(E_{t_2})| = 46$, $M_2 = 41{,}157$).}
+\label{tab:stage1}
+\smallskip
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Term & Exact Integer Value & Case Covered \\
+\midrule
+$M_{4,\mathrm{polar}}$ & $24{,}098{,}808$ & $m=1$, $s_1 = 4$ (4-polar $K_{1,3}, P_4$) \\
+$M_{5,\mathrm{polar}}$ & $3{,}781{,}803{,}288$ & $m=1$, $s_1 = 5$ (4-polar $K_{1,4}, B_5, P_5$) \\
+$T_{32}$ & $43{,}129{,}626$ & $m \ge 2$, $(3,2)$ collision in $V(E_{t_1})$ \\
+$M_{6,\mathrm{polar}}$ & $621{,}369{,}715{,}986$ & $m=1$, $s_1 = 6$ (all 6 polar 6-trees) \\
+$T_{33}$ & $35{,}716{,}848{,}622$ & $m \ge 2$, $(3,3)$ collision in $V(E_{t_1})$ or $V(E_{t_2})$ \\
+$T_{22,\mathrm{extra}}$ & $9{,}776{,}928{,}096$ & $m \ge 3$, $(2,2)$ collision $+$ third component \\
+$T_{\ge 4,\ge 2}$ & $11{,}966{,}296{,}791{,}879$ & $m \ge 2$, $s_a \ge 4$ and $s_b \ge 2$ ($M_{4,\mathrm{conn}} M_2$) \\
+$M_{7,\mathrm{conn}}$ & $1{,}215{,}504{,}550{,}854{,}078$ & $m=1$, $s_1 \ge 7$ ($271\, M_{6,\mathrm{conn}}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}
+Let $\epsilon' = C_1 \sqcup \dots \sqcup C_m \subseteq \epsilon_B$ be minimal with $0 \in V_3(\epsilon')$, ordered so $s_1 \ge \dots \ge s_m \ge 2$.
+We check that every possibility is covered by a term on the right-hand side of~\eqref{eq:q3_bound}.
+
+\emph{Case 1 ($m = 1$, single connected component $C_1$ with $0 \in V_3(C_1)$).}
+By Proposition~\ref{prop:small_clusters}(ii),(iv), $s_1 \ge 4$.
+If $s_1 \in \{4, 5, 6\}$, then $C_1$ has 4-polar mask $15$, contributing at most $M_{4,\mathrm{polar}} p^4$, $M_{5,\mathrm{polar}} p^5$, or $M_{6,\mathrm{polar}} p^6$.
+If $s_1 \ge 7$, then pruning leaves of a spanning tree of $C_1$ produces a connected $7$-cluster in $G_B$, contributing at most $M_{7,\mathrm{conn}} p^7$.
+
+\emph{Case 2 ($m \ge 2$, disconnected minimal configuration).}
+By minimality, no single $C_i$ satisfies $0 \in V_3(C_i)$.
+We claim there exist distinct components $C_a, C_b$ that collide at $t=1$ inside $V(E_{t_1})$ or at $t=2$ inside $V(E_{t_2})$:
+indeed, since $C_1, \dots, C_m$ are pairwise vertex-disjoint at $t=0$, $\sigma^{(1)}(\epsilon') = \sum_i \sigma^{(1)}(C_i)$; if $V_1(C_i) \cap V_1(C_j) \cap V(E_{t_1}) = \emptyset$ for all $i \neq j$, then on the exact $t=1$ dependence set $E_{t_1}$ the evolutions are disjoint so $\sigma^{(2)}(\epsilon') \cap E_{t_2} = \sum_i (\sigma^{(2)}(C_i) \cap E_{t_2})$, and if further $V_2(C_i) \cap V_2(C_j) \cap V(E_{t_2}) = \emptyset$ for all $i \neq j$, then $\sigma^{(3)}(\epsilon')|_0 = \sum_i \sigma^{(3)}(C_i)|_0$, forcing $0 \in V_3(C_i)$ for some $i$, a contradiction.
+
+Pick such a colliding pair $(C_a, C_b)$ with $s_a \ge s_b \ge 2$.
+\begin{itemize}[noitemsep]
+  \item If $s_a \ge 4$ and $s_b \ge 2$: $C_a$ contains a connected $4$-cluster in $G_B$ and $C_b$ contains a disjoint connected $2$-cluster in $G_B$, forming $6$ distinct faces in $\epsilon_B$; this contributes at most $M_{4,\mathrm{conn}} M_2 p^6 = T_{\ge 4, \ge 2} p^6$.
+  \item If $(s_a, s_b) = (3, 3)$: they collide either at some $w \in V(E_{t_1})$ ($D_1 = 101$ choices), where vertex-disjointness prevents both from containing $w$ at $t=0$ (leaving at most $1{,}301 \cdot 114{,}837 + \binom{1{,}301}{2}$ unordered pairs per $w$), or at some $w \in V(E_{t_2})$ ($D_2 = 46$ choices, at most $\binom{29{,}886}{2}$ pairs per $w$); total contribution is at most $T_{33} p^6$.
+  \item If $(s_a, s_b) = (3, 2)$: since $V_2(C_b) = \emptyset$, they must collide at some $w \in V(E_{t_1})$, giving at most $D_1 \cdot 427{,}026\, p^5 = T_{32} p^5$ by Proposition~\ref{prop:small_clusters}(v).
+  \item If $(s_a, s_b) = (2, 2)$: they collide at some $w \in V(E_{t_1})$ ($D_1 \cdot 2{,}352$ pairs). By Proposition~\ref{prop:small_clusters}(iii), $V_3(C_a \sqcup C_b) = \emptyset$, so $m \ge 3$ and $\epsilon'$ contains a third disjoint component $C_c$ ($s_c \ge 2$), which contains a connected $2$-cluster in $G_B$; total contribution is at most $D_1 \cdot 2{,}352 \cdot M_2\, p^6 = T_{22,\mathrm{extra}} p^6$.
+\end{itemize}
+Union-bounding over all cases gives~\eqref{eq:q3_bound}.
+\end{proof}
+
+\section{Stage 2: Hybrid Polar Renormalization Group and Termination}
+\label{sec:stage2}
+
+We establish doubly-exponential decay of active syndrome probabilities by combining one \emph{single-vertex} polar step ($t_0 = 3 \to t_1 = 16$) with a scale-invariant \emph{block} polar recursion ($r = 3$, $b = 5$, $g = 12$).
+
+\subsection{The Universal Four-Witness Dichotomy}
+
+\begin{lemma}[Universal Four-Witness Dichotomy]
+\label{lem:dichotomy}
+Let $r \ge 0$ and $g \ge 3r + 1$ be integers, and let $Z, Y_0, Y_1, Y_2, Y_3 \in \Z^3$ satisfy $Y_i \in Z - [0, g]^3$ for all $i \in \{0,1,2,3\}$, $\sum_{j=1}^3 (Z_j - Y_{0,j}) \ge 3r + 1$, and $(Y_k)_k = Z_k$ for $k = 1, 2, 3$.
+Then at least one of the following holds:
+\begin{enumerate}[label=(\arabic*)]
+  \item \emph{(Case 1 pair)} $Y_1, Y_2, Y_3 \in Z - [0, r]^3$, and for the smallest $k \in \{1,2,3\}$ with $Z_k - Y_{0,k} \ge r + 1$, the pair $\{Y_0, Y_k\}$ satisfies $\|Y_0 - Y_k\|_\infty \ge r + 1$.
+  \item \emph{(Case 2 triangle-free pair)} There exist $a < b \in \{1,2,3\}$ (with $c := 6 - a - b$) such that $\|Y_a - Y_b\|_\infty \ge r + 1$, $\min(Z_c - Y_{a,c},\; Z_c - Y_{b,c}) \le r$, and
+  \[
+    \max_{i \in \{a, b\}} \Bigl(r + \sum_{j \neq i} \min\bigl(g,\; Z_j - Y_{i,j} + r\bigr)\Bigr) \;\ge\; 3r + 1.
+  \]
+  \item \emph{(Case 3 triangle)} Three of the four points $\{Y_0, Y_1, Y_2, Y_3\}$ are pairwise at $\ell_\infty$-distance $\ge r + 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Consider the independence graph on $\{Y_0, Y_1, Y_2, Y_3\}$ with an edge between $Y_i$ and $Y_j$ iff $\|Y_i - Y_j\|_\infty \ge r + 1$.
+If this graph contains a triangle, (3) holds.
+Assume it is triangle-free.
+If no pair in $\{Y_1, Y_2, Y_3\}$ is adjacent, then for every $a \in \{1,2,3\}$ and $j \neq a$, $Z_j - Y_{a,j} = Y_{j,j} - Y_{a,j} \le \|Y_j - Y_a\|_\infty \le r$, so $Y_1, Y_2, Y_3 \in Z - [0, r]^3$; by pigeonhole on $\sum_{j=1}^3 (Z_j - Y_{0,j}) \ge 3r+1$, some coordinate satisfies $Z_k - Y_{0,k} \ge r+1$, and for the smallest such $k$, $\|Y_0 - Y_k\|_\infty \ge Y_{k,k} - Y_{0,k} = Z_k - Y_{0,k} \ge r+1$, giving (1).
+Otherwise some pair $\{Y_a, Y_b\}$ ($a < b \in \{1,2,3\}$) satisfies $\|Y_a - Y_b\|_\infty \ge r+1$.
+By triangle-freeness, $Y_c$ must be within $\ell_\infty$-distance $\le r$ of $Y_a$ or $Y_b$, yielding $\min(Z_c - Y_{a,c}, Z_c - Y_{b,c}) \le r$.
+Likewise, $Y_0$ must be within $\ell_\infty$-distance $\le r$ of $Y_i$ for some $i \in \{a,b\}$; since $Y_0 \in Z - [0,g]^3$ and $Z_i - Y_{i,i} = 0$, each coordinate satisfies $Z_j - Y_{0,j} \le \min(g, Z_j - Y_{i,j} + r)$, so summing over $j$ gives the filter in (2).
+This proof is machine-checked in Lean theorem \texttt{four\_witness\_dichotomy}.
+\end{proof}
+
+\subsection{Single-Vertex Step and Five-Scale Block Recursion}
+
+Define the renormalization scales and times for $n \ge 1$ by
+\begin{equation}
+  \label{eq:scales}
+  L_n \;:=\; 6 \cdot 5^{n-1},
+  \qquad
+  t_1 \;:=\; 16,
+  \qquad
+  t_{n+1} \;:=\; t_n + 12 L_n - 2.
+\end{equation}
+By induction (Lean theorem \texttt{tblk\_le\_bound}), every $n \ge 1$ satisfies
+\begin{equation}
+  \label{eq:tn_bound}
+  t_n \;\le\; 3 L_n - 1.
+\end{equation}
+For each $n \ge 1$ and $Y \in \Z^3$, define the level-$n$ cube $Q_n(Y) := L_n Y + [0, L_n - 1]^3$ and bad event
+\[
+  A_n(Y) \;:=\; \{ V_{t_n} \cap Q_n(Y) \neq \emptyset \},
+  \qquad p_n := \Prb_p[A_n(0)].
+\]
+By Lemma~\ref{lem:dep_cone} and~\eqref{eq:tn_bound}, $A_n(Y)$ depends only on faces with anchors in
+\begin{equation}
+  \label{eq:Dn}
+  D_n(Y) \;:=\; L_n Y + [-t_n - 1,\; L_n - 1]^3 \;\subseteq\; L_n Y + [-3 L_n,\; L_n - 1]^3.
+\end{equation}
+Hence two events $A_n(Y_1), A_n(Y_2)$ have disjoint anchor boxes whenever $\|Y_1 - Y_2\|_\infty \ge 4$.
+Likewise, at $t_0 = 3$, single-vertex events $\{v \in V_3\}$ have anchor boxes $v + [-4, 0]^3$ and are disjoint whenever $\|v - v'\|_\infty \ge 5$.
+
+\begin{proposition}[Hybrid Polar RG Inequalities]
+\label{prop:rg}
+Let $\mathcal{L} = \Z^3 / \Gamma$ have $\ell_\infty$-injectivity radius $R_{\mathrm{inj}} \ge L/2$.
+\begin{enumerate}[label=(\roman*)]
+  \item (Single-vertex step $t_0 = 3 \to t_1 = 16$) If $R_{\mathrm{inj}} > 17$, then for every $v \in \Z^3$,
+  \[
+    \Prb_p[v \in V_{16}] \;\le\; C_{2,\mathrm{sv}}\, q_3(p)^2 \;+\; C_{3,\mathrm{sv}}\, q_3(p)^3,
+  \]
+  and hence
+  \[
+    p_1 \;\le\; 6^3 \bigl(C_{2,\mathrm{sv}}\, q_3(p)^2 + C_{3,\mathrm{sv}}\, q_3(p)^3\bigr),
+  \]
+  where $C_{2,\mathrm{sv}} = 105{,}735$ and $C_{3,\mathrm{sv}} = 3 \cdot 14^7 + 14^6 = 323{,}770{,}048$.
+  \item (Block RG step $n \to n+1$) For every $n \ge 1$ satisfying $4 L_{n+1} < R_{\mathrm{inj}}$,
+  \begin{equation}
+    \label{eq:rg_rec}
+    p_{n+1} \;\le\; C_{2,\mathrm{blk}}\, p_n^2 \;+\; C_{3,\mathrm{blk}}\, p_n^3,
+  \end{equation}
+  where $C_{2,\mathrm{blk}} = 2{,}054{,}010$ and $C_{3,\mathrm{blk}} = 5^3 (3 \cdot 13^7 + 13^6) = 24{,}134{,}045{,}000$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) Apply Lemma~\ref{lem:polar_past_cone} with $t_0 = 3$ and $\Delta t = 13$ to $v \in V_{16}$: there exist $y_0, y_1, y_2, y_3 \in V_3$ in $v - [0, 13]^3$ with $\sum_j (v_j - y_{0,j}) \ge 13$ and $(y_k)_k = v_k$.
+Applying Lemma~\ref{lem:dichotomy} with $r = 4$, $g = 13$, $Z = v$, and $Y_i = y_i$ yields either an independent pair from Case~1 or Case~2 (deduplicated exact count $C_{2,\mathrm{sv}} = 105{,}735$ in \texttt{check.py}, Section~5) or three pairwise independent witnesses from Case~3 (at most $3 \cdot 14^7 + 14^6 = C_{3,\mathrm{sv}}$ triples).
+All anchor boxes of $y_0, \dots, y_3$ lie inside $v + [-17, 0]^3$ (width $17 < R_{\mathrm{inj}}$), so disjoint anchor boxes in $\Z^3$ project to disjoint qubits in $\mathcal{L}$ and are statistically independent. Union-bounding over the $6^3 = 216$ vertices of $Q_1(0)$ bounds $p_1$.
+
+(ii) Suppose $v \in V_{t_{n+1}} \cap Q_{n+1}(0)$. Write $v \in Q_n(Z)$ with $Z \in \{0, \dots, 4\}^3$.
+Applying Lemma~\ref{lem:polar_past_cone} with $\Delta t = 12 L_n - 2$ produces $y_0, y_1, y_2, y_3 \in V_{t_n}$ with $v - y_i \in [0, 12 L_n - 2]^3$, $\sum_j (v_j - y_{0,j}) \ge 12 L_n - 2$, and $(y_k)_k = v_k$.
+Set $Y_i := \lfloor y_i / L_n \rfloor \in \Z^3$, so $A_n(Y_i)$ holds.
+Since $L_n Z_j \le v_j \le L_n Z_j + L_n - 1$ and $L_n Y_{i,j} \le y_{i,j} \le L_n Y_{i,j} + L_n - 1$, integer rounding (Lean theorem \texttt{block\_rounding\_bounds}) yields
+\[
+  0 \le Z_j - Y_{i,j} \le 12,
+  \qquad (Y_k)_k = Z_k,
+  \qquad \sum_{j=1}^3 (Z_j - Y_{0,j}) \;\ge\; 10 \;=\; 3 \cdot 3 + 1.
+\]
+Lemma~\ref{lem:dichotomy} with $r = 3$ and $g = 12$ yields either a deduplicated Case~1/Case~2 pair across $Z \in \{0,\dots,4\}^3$ (exact count $C_{2,\mathrm{blk}} = 2{,}054{,}010$ in \texttt{check.py}, Section~5) or a Case~3 triangle (at most $5^3 (3 \cdot 13^7 + 13^6) = C_{3,\mathrm{blk}}$ triples).
+All anchor boxes $D_n(Y_i)$ lie in $[-15 L_n, 5 L_n - 1]^3$, whose $\ell_\infty$-width is $20 L_n - 1 < 4 L_{n+1} < R_{\mathrm{inj}}$, ensuring injectivity into $\mathcal{L}$ and exact statistical independence of separated events.
+\end{proof}
+
+\begin{corollary}[Doubly-Exponential Decay and Termination by $T_{\max} = O(L)$]
+\label{cor:termination}
+Let $p \le p_0 = \frac{3}{12500}$.
+At $S = 6$, the recursive upper bounds from Propositions~\ref{prop:stage1} and~\ref{prop:rg} satisfy $p_6 \le \frac{66795}{10^{26}}$ and $\eta_6 := (C_{2,\mathrm{blk}} + C_{3,\mathrm{blk}} p_6) p_6 \le 10^{-14}$.
+For every $k \ge 0$ with $4 L_{6+k} < R_{\mathrm{inj}}$,
+\begin{equation}
+  \label{eq:double_exp}
+  p_{6+k} \;\le\; p_6 \cdot \eta_6^{2^k - 1} \;\le\; p_6 \cdot \eta_6^k.
+\end{equation}
+Setting $m^* := \max\{ n \ge 1 : 4 L_n < \frac{3}{10} R_{\mathrm{inj}} \}$ and $T_{\max} := t_{m^*} < \frac{9}{40} R_{\mathrm{inj}} \le \frac{9}{40} L$, we have $L_{m^*} = \Theta(L)$, $2^{m^*} = \Theta(L^{\log_5 2})$, and
+\[
+  \Prb_p[V_{T_{\max}} \neq \emptyset]
+  \;\le\; |\Delta_0(\mathcal{L})|\, p_{m^*}
+  \;=\; \mathrm{poly}(L) \cdot \exp\bigl(-\Omega(L^{\log_5 2})\bigr)
+  \;\xrightarrow{L \to \infty}\; 0.
+\]
+\end{corollary}
+
+\begin{proof}
+Since~\eqref{eq:q3_bound} and~\eqref{eq:rg_rec} are polynomials with non-negative coefficients in $p$, all bounds for $p \le p_0$ follow from their values at $p_0$, certified in exact rational arithmetic in \texttt{check.py} (Section~6) and Lean theorems \texttt{q3\_le\_ub}--\texttt{eta6\_le\_ub}.
+Equation~\eqref{eq:double_exp} follows by induction on $k$ (Lean theorems \texttt{rg\_doubly\_exponential\_decay} and \texttt{rg\_exponential\_tail}).
+For any vertex $v \in \mathcal{L}$, translation invariance gives $\Prb_p[v \in V_{t_{m^*}}] \le \Prb_p[V_{t_{m^*}} \cap (v + Q_{m^*}(0)) \neq \emptyset] = p_{m^*}$; summing over $v \in \Delta_0(\mathcal{L})$ concludes the proof.
+\end{proof}
+
+\section{Stage 3: Zero Logical Error via Homology Peeling and Vitali Packing}
+\label{sec:stage3}
+
+Termination ($V_{T_{\max}} = \emptyset$) alone does not rule out a logical error (a non-contractible $2$-cycle in $\epsilon + \rho$).
+We eliminate logical errors with three clean steps: Spacetime Homology Peeling, Vitali Greedy Packing, and an exact rational infinite-dimensional operator contraction certificate.
+
+\subsection{Spacetime Homology Peeling and Topological Reduction}
+
+\begin{lemma}[Spacetime Homology Peeling]
+\label{lem:peeling}
+Let $\mathcal{L} = \Z^3 / \Gamma$ have $R_{\mathrm{inj}} > 4$, and let $\epsilon \subseteq \Delta_2(\mathcal{L})$ be any error configuration that terminates under the Sweep Decoder.
+Let $\epsilon_1 \subseteq \epsilon$ be obtained by removing all size-$1$ vertex-connected components of $\epsilon$, and let $\epsilon_2 \subseteq \epsilon_1$ be obtained by removing all size-$2$ vertex-connected components $C$ of $\epsilon_1$ satisfying $V_1(C) \cap V_1(C') = \emptyset$ for every other vertex-connected component $C' \neq C$ of $\epsilon_1$.
+Then $\epsilon_2$ terminates at the same step ($V_t(\epsilon_2) = V_t(\epsilon)$ for all $t \ge 2$), and
+\[
+  \epsilon + \rho(\epsilon) \in \im\,\partial_3
+  \quad\Longleftrightarrow\quad
+  \epsilon_2 + \rho(\epsilon_2) \in \im\,\partial_3.
+\]
+\end{lemma}
+
+\begin{proof}
+Every size-$1$ component $\{f\}$ is vertex-disjoint from $\epsilon \setminus \{f\}$ and satisfies $\rho^{(0)}(\{f\}) = \{f\}$ and $V_1(\{f\}) = \emptyset$ by Proposition~\ref{prop:small_clusters}(i), so $\epsilon + \rho(\epsilon) = \epsilon_1 + \rho(\epsilon_1)$ identically as $2$-chains and $V_t(\epsilon_1) = V_t(\epsilon)$ for all $t \ge 1$.
+
+Now let $\mathcal{K}_2$ be the set of removed size-$2$ components of $\epsilon_1$, so $\epsilon_1 = \epsilon_2 \sqcup \bigsqcup_{C \in \mathcal{K}_2} C$.
+At $t=0$, all components in $\mathcal{K}_2$ and $\epsilon_2$ are pairwise vertex-disjoint, so $\sigma^{(0)}$ and $\rho^{(0)}$ split additively across them.
+At $t=1$, since $\sigma^{(1)}(\epsilon_2) = \sum_{C' \subseteq \epsilon_2} \sigma^{(1)}(C')$, we have $V_1(\epsilon_2) \subseteq \bigcup_{C' \subseteq \epsilon_2} V_1(C')$.
+By definition of $\mathcal{K}_2$, the vertex sets $V_1(\epsilon_2)$ and $\{V_1(C) : C \in \mathcal{K}_2\}$ are pairwise disjoint, so $\sigma^{(1)}$ and $\rho^{(1)}$ also split additively.
+By Proposition~\ref{prop:small_clusters}(ii), $\sigma^{(2)}(C) = 0$ for every $C \in \mathcal{K}_2$.
+Hence $\sigma^{(t)}(\epsilon_1) = \sigma^{(t)}(\epsilon_2)$ and $\rho^{(t)}(\epsilon_1) = \rho^{(t)}(\epsilon_2)$ for all $t \ge 2$, yielding the $2$-chain identity
+\[
+  \epsilon_1 + \rho(\epsilon_1) \;=\; \bigl(\epsilon_2 + \rho(\epsilon_2)\bigr) \;+\; \sum_{C \in \mathcal{K}_2} \bigl(C + \rho(C)\bigr).
+\]
+For each $C \in \mathcal{K}_2$, $\partial_2(C + \rho(C)) = 0$ and $\supp(C + \rho(C)) \subseteq \cdia{C}$ has $\ell_\infty$-diameter at most $2 < R_{\mathrm{inj}}$, so $C + \rho(C)$ lifts to a finite $2$-cycle in $\Z^3$, where $H_2(\R^3; \F_2) = 0$.
+Thus $C + \rho(C) \in \im\,\partial_3$, proving the equivalence.
+\end{proof}
+
+\begin{lemma}[Topological Path Reduction]
+\label{lem:topo}
+Let $Z = \epsilon_2 + \rho(\epsilon_2) \in \ker \partial_2 \subset C_2(\mathcal{L};\F_2)$ be a $2$-cycle with $Z \notin \im\,\partial_3$.
+Then there exists a vertex $v_0 \in \Delta_0(Z)$ and a simple path $\gamma = (v_0, v_1, \dots, v_q)$ in the $1$-skeleton of $\Delta_0(Z)$ such that its lift $\tilde{\gamma} = (\tilde{v}_0, \dots, \tilde{v}_q)$ to $\Z^3$ (translated so $\tilde{v}_0 = 0$) lies entirely in $[-R_0, R_0]^3$ and satisfies $\|\tilde{v}_q\|_\infty = R_0$, where $R_0 := \lfloor R_{\mathrm{inj}} / 10 \rfloor$.
+\end{lemma}
+
+\begin{proof}
+Decompose $Z = Z_1 \sqcup \dots \sqcup Z_r$ into vertex-connected components; since distinct components share no edges, $\partial_2 Z_i = 0$ for every $i$, and some component $Z_i$ satisfies $Z_i \notin \im\,\partial_3$.
+If every closed walk in the $1$-skeleton of $Z_i$ lifted to a closed walk in $\Z^3$, then $Z_i$ would lift unambiguously to a finite $2$-cycle $\tilde{Z}_i$ in $\Z^3$, giving $\tilde{Z}_i = \partial_3 \tilde{W}_i$ (since $H_2(\R^3; \F_2) = 0$) and $Z_i = \partial_3 \pi_*(\tilde{W}_i) \in \im\,\partial_3$, a contradiction.
+Hence $Z_i$ contains a non-contractible closed walk of minimal edge length, which is necessarily a simple cycle whose lift starts at $\tilde{u}_0$ and ends at $\tilde{u}_0 + \gamma$ for some $\gamma \in \Gamma \setminus \{0\}$.
+Splitting this cycle at its midpoint gives two simple paths whose lifted displacements sum to $\gamma$, so one of them has $\ell_\infty$-displacement at least $\|\gamma\|_\infty / 2 \ge R_{\mathrm{inj}} / 2 \ge R_0$.
+Truncating at the first vertex reaching $\ell_\infty$-norm $R_0$ yields $\tilde{\gamma}$.
+\end{proof}
+
+\subsection{Multi-Scale Covering and Vitali Greedy Packing}
+
+Assume $V_{T_{\max}}(\epsilon) = \emptyset$ and $\epsilon_2 + \rho(\epsilon_2) \notin \im\,\partial_3$, and shift coordinates so the starting vertex of the truncated lifted path $\tilde{\gamma} \subset [-R_0, R_0]^3$ from Lemma~\ref{lem:topo} is $0 \in \Z^3$.
+Every vertex $v \in \Delta_0(\epsilon_2 + \rho(\epsilon_2))$ belongs to $\Delta_0(\epsilon_2) \cup \bigcup_{s=0}^{t_{m^*} - 1} \Delta_0(\rho^{(s)}(\epsilon_2))$, hence is covered by one of the following active bad-box events on $\Z^3$ (ordered by scale index $s \in \{-1a, -1b, 0, 1, \dots, m^*-1\}$):
+\begin{itemize}[leftmargin=1.4em]
+  \item \emph{Scale $s = -1a$} ($L_{-1a} = 1$): $B_{-1a}(Y)$ holds if some face with anchor $Y$ belongs to a connected $3$-cluster in $\epsilon$.
+  Its dependence anchor box is $D_{-1a}(Y) = Y + [-2, 2]^3$, its footprint covering $\Delta_0(f) + [0, 3]^3$ (for $t \in \{0,1,2\}$ flips) is $F_{-1a}(Y) = Y + [0, 4]^3$, and $\Prb_p[B_{-1a}(Y)] \le 3 \cdot 34{,}624\, p^3 = 103{,}872\, p^3 =: p_{-1a}$.
+  \item \emph{Scale $s = -1b$} ($L_{-1b} = 1$): If a face $f \in \epsilon_2$ does not belong to a connected $3$-cluster, it belongs to a size-$2$ component $C$ colliding at $t=1$ at some vertex $w \in V_1(C) \cap V_1(C')$ with a disjoint component $C'$ ($|C'| \ge 2$). By Lemma~\ref{lem:dep_cone}, $C'$ contains a face $f'$ in the $t=1$ dependence set of $w$ ($204$ faces, anchors in $w + [-2,0]^3$) together with a neighbor $g' \in C'$ ($92$ choices, anchor in $w + [-3,1]^3$).
+  Define $B_{-1b}(w)$ to be the existence of such $4$ distinct faulty faces; then $\Prb_p[B_{-1b}(w)] \le 1{,}029 \cdot 204 \cdot 92\, p^4 = 19{,}312{,}272\, p^4 =: p_{-1b}$.
+  By Proposition~\ref{prop:small_clusters}(ii), $D_{-1b}(w) = w + [-3, 1]^3$ and $F_{-1b}(w) = w + [-2, 1]^3 + [0, 3]^3 = w + [-2, 4]^3$.
+  \item \emph{Scale $s = 0$} ($L_0 = 1$): Any flip at $t \in [3, 15]$ has a causal ancestor $w \in V_3$ at distance $\le 12$ and flips vertices in $w + [0, 13]^3$.
+  Set $A_0(w) = \{w \in V_3\}$, $D_0(w) = w + [-4, 0]^3$, $F_0(w) = w + [0, 13]^3$, and $p_0' := q_3(p)$.
+  \item \emph{Scale $s = n \in \{1, \dots, m^* - 1\}$} ($L_n = 6 \cdot 5^{n-1}$): Any flip at $t \in [t_n, t_{n+1} - 1]$ (note $t_{n+1} - 1 - t_n = 12 L_n - 3$) has a causal ancestor $w \in V_{t_n} \cap Q_n(Y)$ for some $Y \in \Z^3$, and flips vertices in $F_n(Y) := L_n Y + [0, 13 L_n - 1]^3$.
+  By~\eqref{eq:Dn}, $D_n(Y) = L_n Y + [-3 L_n, L_n - 1]^3$ and $\Prb_p[A_n(Y)] = p_n$.
+\end{itemize}
+
+Let $\mathcal{C}$ be the collection of all active pairs $(s, X)$ ($s \in \{-1a, -1b, 0, 1, \dots, m^*-1\}$) whose footprint $F_s(X)$ intersects $[-R_0, R_0]^3$.
+Because $4 L_{m^*} < \frac{3}{10} R_{\mathrm{inj}}$ implies $16 L_{m^*-1} = \frac{16}{5} L_{m^*} < \frac{6}{25} R_{\mathrm{inj}}$, every $(s, X) \in \mathcal{C}$ has its dependence box $D_s(X)$ contained in a single cube of $\ell_\infty$-width $< \frac{1}{2} R_{\mathrm{inj}} < R_{\mathrm{inj}}$ (for all $L \ge 100$).
+Thus $\pi : \Z^3 \to \mathcal{L}$ is \emph{injective} on $\bigcup_{(s,X) \in \mathcal{C}} D_s(X)$: disjoint dependence boxes in $\mathcal{C}$ correspond to disjoint sets of qubits on $\mathcal{L}$, hence mutually independent events.
+
+Now apply \emph{Vitali Greedy Packing} to $\mathcal{C}$: iterate through scales from largest ($s = m^* - 1$) down to smallest ($s = -1a$) (and lexicographically within each scale), adding $(s, Y)$ to $\mathcal{I} \subseteq \mathcal{C}$ if and only if $D_s(Y)$ is disjoint from $D_{s'}(Y')$ for all previously selected $(s', Y') \in \mathcal{I}$.
+For each scale $s$ with $D_s(Y) = L_s Y + [d_s^-, d_s^+]^3$ and $F_s(Y) = L_s Y + [f_s^-, f_s^+]^3$, define the inflated box $\widetilde{F}_s(Y) := L_s Y + [a_s, b_s]^3$ of width $W_s := b_s - a_s$, where
+\[
+  a_s := \min\Bigl(f_s^-,\; d_s^- + \min_{s' \le s} (f_{s'}^- - d_{s'}^+)\Bigr),
+  \qquad
+  b_s := \max\Bigl(f_s^+,\; d_s^+ + \max_{s' \le s} (f_{s'}^+ - d_{s'}^-)\Bigr).
+\]
+Direct evaluation gives the exact closed-form widths (verified in \texttt{check.py}, Section~6):
+\begin{equation}
+  \label{eq:vitali_widths}
+  W_{-1a} = 12, \qquad W_{-1b} = 14, \qquad W_0 = 24, \qquad W_n = 21 L_n - 3 \quad (n \ge 1).
+\end{equation}
+By construction, whenever $(s', X) \in \mathcal{C}$ is rejected due to $D_{s'}(X) \cap D_s(Y) \neq \emptyset$ with $s' \le s$, we have $F_{s'}(X) \subseteq \widetilde{F}_s(Y)$.
+Therefore $\tilde{\gamma} \subseteq \bigcup_{(s,Y) \in \mathcal{I}} \widetilde{F}_s(Y)$, and the dependence boxes $\{D_s(Y) : (s, Y) \in \mathcal{I}\}$ are \emph{all pairwise disjoint}.
+
+Extracting a shortest sequence $(s_0, Y_0), (s_1, Y_1), \dots, (s_k, Y_k)$ of distinct elements of $\mathcal{I}$ with $0 \in \widetilde{F}_{s_0}(Y_0)$, $\tilde{v}_q \in \widetilde{F}_{s_k}(Y_k)$, and $\ell_\infty$-distance at most $1$ between $\widetilde{F}_{s_i}(Y_i)$ and $\widetilde{F}_{s_{i+1}}(Y_{i+1})$, minimality guarantees that $\widetilde{F}_{s_{i+1}}(Y_{i+1}) \not\subseteq \widetilde{F}_{s_i}(Y_i)$ for every $i = 0, \dots, k-1$ (otherwise $(s_{i+1}, Y_{i+1})$ could be deleted to yield a shorter valid path).
+For any fixed box $\widetilde{F}_m(X)$, the number of grid indices $Y \in \Z^3$ at scale $n$ such that $\ell_\infty\text{-dist}(\widetilde{F}_m(X), \widetilde{F}_n(Y)) \le 1$ and $\widetilde{F}_n(Y) \not\subseteq \widetilde{F}_m(X)$ is bounded by the exact boundary-shell degree
+\begin{equation}
+  \label{eq:deg_shell}
+  \deg_{\mathrm{shell}}(m, n) \;:=\; N_{\mathrm{out}}(m,n)^3 - N_{\mathrm{in}}(m,n)^3,
+\end{equation}
+where $N_{\mathrm{out}}(m,n) := \bigl\lfloor \frac{W_m + W_n + 2}{L_n} \bigr\rfloor + 1$ and $N_{\mathrm{in}}(m,n) := \bigl\lfloor \frac{W_m - W_n}{L_n} \bigr\rfloor$ if $W_m \ge W_n$ (else $0$).
+Moreover, because $(s_0, Y_0), \dots, (s_k, Y_k) \in \mathcal{I}$ have pairwise disjoint dependence boxes inside the injective cube, their events are \emph{mutually independent}:
+\[
+  \Prb_p\Bigl[\bigcap_{i=0}^k A_{s_i}(Y_i)\Bigr] \;=\; \prod_{i=0}^k \Prb_p[A_{s_i}(Y_i)] \;\le\; \prod_{i=0}^k p_{s_i}.
+\]
+
+\subsection{Exact Rational Infinite-Dimensional Operator Contraction}
+
+Let $M$ be the infinite non-negative transition matrix indexed by $\mathcal{S} := \{-1a, -1b, 0, 1, 2, \dots\}$ with entries
+\[
+  M[m, n] \;:=\; \deg_{\mathrm{shell}}(m, n)\, p_n.
+\]
+Using the elementary identity $A^3 - B^3 \le 3 (A - B) A^2$ ($0 \le B \le A$), we have two uniform analytic bounds (Lean theorem \texttt{deg\_shell\_down\_bound}):
+\begin{align}
+  \deg_{\mathrm{shell}}(m, n) &\;\le\; 26^3 \;=\; 17{,}576 && \text{for all } m \in \mathcal{S},\; n > \max(m, 0), \label{eq:deg_up} \\
+  \deg_{\mathrm{shell}}(m, n) &\;\le\; C_{\mathrm{sh}}(n)\,\Bigl(\frac{L_m}{L_n}\Bigr)^2 && \text{for all } m \ge 1,\; n \le m, \label{eq:deg_down}
+\end{align}
+where $C_{\mathrm{sh}}(n) := 3 \bigl(\frac{2 W_n + 2}{L_n} + 2\bigr) 43^2$ (and $C_{\mathrm{sh}}(n) \le 3 \cdot 44 \cdot 43^2 = 244{,}068 =: C_{\mathrm{sh}}^{\mathrm{blk}}$ for all $n \ge 1$).
+
+\begin{proposition}[Infinite-Dimensional Rational Contraction Certificate]
+\label{prop:vitali_cert}
+At $p_0 = \frac{3}{12500} = 2.4 \times 10^{-4}$ (and hence for all $p \le p_0$), define the explicit positive integer weight vector $w = (w_s)_{s \in \mathcal{S}}$ by
+\begin{align*}
+  (w_{-1a}, w_{-1b}, w_0, w_1, w_2) &= (1000000,\; 1022165,\; 1155052,\; 6061519,\; 129387967), \\
+  (w_3, w_4, w_5, w_6) &= (3215033193,\; 80397633565,\; 2010198232481,\; 50256397993015),
+\end{align*}
+and $w_{6 + k} := W_{\mathrm{tail}} \cdot 25^k$ for all $k \ge 1$, where $W_{\mathrm{tail}} := 382{,}670{,}528{,}627{,}866$.
+Then for \emph{every} scale $m \in \mathcal{S} = \{-1a, -1b, 0, 1, 2, \dots, \infty\}$,
+\begin{equation}
+  \label{eq:Mw_bound}
+  \sum_{n \in \mathcal{S}} M[m, n]\, w_n \;\le\; \frac{1}{2}\, w_m.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+By Corollary~\ref{cor:termination}, $p_{6+k} \le p_6 \cdot \eta_6^k$ for all $k \ge 1$ with $\eta_6 \le 10^{-14}$ and $25 \eta_6 < 1$.
+Summing the geometric series yields
+\[
+  \sum_{k=1}^\infty p_{6+k} \;\le\; \frac{p_6\, \eta_6}{1 - \eta_6},
+  \qquad
+  \sum_{k=1}^\infty 25^k p_{6+k} \;\le\; \frac{25\, p_6\, \eta_6}{1 - 25\eta_6}.
+\]
+For each finite row $m \in \{-1a, -1b, 0, 1, \dots, 6\}$,~\eqref{eq:deg_up} bounds the infinite tail $\sum_{k=1}^\infty M[m, 6+k]\, w_{6+k}$ by $26^3 W_{\mathrm{tail}} \sum_{k=1}^\infty 25^k p_{6+k}$.
+Exact rational evaluation gives $(M w)_m / w_m \le 0.438702 < \frac{1}{2}$ for all nine finite rows (verified in \texttt{check.py}, Section~6, and in Lean via \texttt{vitali\_finite\_rows\_contraction}).
+
+For every tail row $m = 6 + r$ ($r \ge 1$), since $L_{6+r}^2 / w_{6+r} = L_6^2 / W_{\mathrm{tail}}$ identically, combining~\eqref{eq:deg_down} for $n \le 6+r$ and~\eqref{eq:deg_up} for $n > 6+r$ yields the $r$-independent bound
+\[
+  \frac{(M w)_{6+r}}{w_{6+r}}
+  \;\le\;
+  \frac{L_6^2}{W_{\mathrm{tail}}} \sum_{n \le 6} \frac{C_{\mathrm{sh}}(n)\, p_n w_n}{L_n^2}
+  \;+\; C_{\mathrm{sh}}^{\mathrm{blk}} \sum_{k=1}^\infty p_{6+k}
+  \;+\; 26^3 \sum_{k=1}^\infty 25^k p_{6+k}.
+\]
+Exact rational arithmetic evaluates this bound to $\le 0.250001 < \frac{1}{2}$ uniformly for all $r \ge 1$ (verified in \texttt{check.py}, Section~6, and Lean theorem \texttt{vitali\_infinite\_tail\_rows\_contraction}).
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:main}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Fix $p \le p_0 = \frac{3}{12500}$ and let $L$ be sufficiently large that $m^* \ge 7$ and $1 \le K < m^*$, where $K := \max\{ n \ge 1 : 21 L_n \le \sqrt{R_0} \}$ and $R_0 = \lfloor R_{\mathrm{inj}} / 10 \rfloor$.
+By Corollary~\ref{cor:termination}, $\Prb_p[V_{T_{\max}} \neq \emptyset] \le |\Delta_0(\mathcal{L})|\, p_{m^*} = \mathrm{poly}(L) \cdot \exp(-\Omega(L^{\log_5 2}))$.
+
+On the complementary event $\{V_{T_{\max}} = \emptyset\}$, if a logical error occurs then Lemmas~\ref{lem:peeling} and~\ref{lem:topo} together with Vitali Greedy Packing produce a starting vertex $v_0 \in \Delta_0(\mathcal{L})$ and a minimal independent path $(s_0, Y_0), \dots, (s_k, Y_k) \in \mathcal{I}$ (translated so $v_0 = 0$) from $0 \in \widetilde{F}_{s_0}(Y_0)$ to $\tilde{v}_q \in \widetilde{F}_{s_k}(Y_k)$ with $\|\tilde{v}_q\|_\infty = R_0$.
+We split into two cases:
+\begin{itemize}[leftmargin=1.4em]
+  \item \emph{Case I (large scale present):} Some $s_i \ge K$. Any active scale-$s$ box ($K \le s < m^*$) with $F_s(Y) \cap [-R_0, R_0]^3 \neq \emptyset$ has at most $(2 R_{\mathrm{inj}} + 1)^3$ possible grid coordinates $Y$. Since $L_K = \Theta(\sqrt{L})$ implies $2^K = \Theta(L^{\frac{1}{2}\log_5 2})$, Corollary~\ref{cor:termination} bounds the probability of Case~I (for fixed $v_0$) by
+  \[
+    \sum_{s = K}^{m^*-1} (2 R_{\mathrm{inj}} + 1)^3\, p_s
+    \;=\; O(L^3) \cdot \exp\bigl(-\Omega(L^{\frac{1}{2}\log_5 2})\bigr).
+  \]
+  \item \emph{Case II (all scales $< K$):} Every box on the path has $W_{s_i} + 1 \le 21 L_{K-1} \le \sqrt{R_0}$. By the triangle inequality, $R_0 \le \sum_{i=0}^k (W_{s_i} + 1) \le (k+1)\sqrt{R_0}$, so $k \ge \lceil \sqrt{R_0} \rceil - 1$.
+  Let $N_{\mathrm{start}}(s) := |\{ Y \in \Z^3 : 0 \in \widetilde{F}_s(Y) \}| \le (\lfloor W_s / L_s \rfloor + 1)^3$.
+  By induction on $k$ using Proposition~\ref{prop:vitali_cert} (Lean theorem \texttt{minimal\_path\_induction}) with $w_{\min} = w_{-1a} = 10^6$, the expected number of minimal independent paths of length $k$ starting at $0$ is at most
+  \[
+    \sum_{s_0 \in \mathcal{S}} N_{\mathrm{start}}(s_0)\, p_{s_0} \sum_{s_1, \dots, s_k} \prod_{i=0}^{k-1} M[s_i, s_{i+1}]
+    \;\le\; C_{\mathrm{init}} \cdot \Bigl(\frac{1}{2}\Bigr)^k,
+  \]
+  where $C_{\mathrm{init}} := w_{\min}^{-1} \sum_{s \in \mathcal{S}} N_{\mathrm{start}}(s)\, p_s w_s < \infty$ (since $N_{\mathrm{start}}(s) \le 22^3$ for $s \ge 1$, $w_s$ grows like $25^s$, and $p_s$ decays doubly exponentially).
+  Summing over $k \ge \lceil \sqrt{R_0} \rceil - 1$ bounds the probability of Case~II by $2 C_{\mathrm{init}} \cdot 2^{-\lceil \sqrt{R_0} \rceil + 1} = \exp(-\Omega(\sqrt{L}))$.
+\end{itemize}
+Taking a union bound over all $|\Delta_0(\mathcal{L})| = \mathrm{poly}(L)$ choices of $v_0$ and combining with the termination bound completes the proof of Theorem~\ref{thm:main}.
+\end{proof}
+
+\section{Deterministic Computational Verification and Lean~4.35.0 Formalization}
+\label{sec:verification}
+
+The proof is accompanied by two independent, self-contained machine-verifiable artifacts:
+\begin{enumerate}[leftmargin=1.4em]
+  \item \texttt{check.py} (pure Python~3 standard library, exact integer and \texttt{fractions.Fraction} arithmetic; runtime $\approx 6.3\,\mathrm{s}$): computes and verifies from scratch the BCC-to-Kuhn Delaunay circumsphere, $|\St_2(0)| = 36$, face degree $92$, all $63$ Apex-Fan even-subset legality checks, the exact dependence cones ($D_1 = 101$, $D_2 = 46$, $|F_{t_1}| = 204$, $|F_{t_3}| = 1{,}224$), all $k \le 3$ cluster dynamics, the $2{,}352$ $(2,2)$ collisions ($0$ surviving to $V_3$), the $427{,}026$ $(3,2)$ collisions, the $16$-state bitmask tree DP (with a brute-force self-test on a $12$-vertex tree), the exact polar-witness counts $C_{2,\mathrm{sv}} = 105{,}735$ and $C_{2,\mathrm{blk}} = 2{,}054{,}010$, and the exact rational infinite-dimensional operator certificate at $p_0 = 3/12500$.
+  \item \texttt{PC90645.lean} (Lean~4.35.0 with Mathlib, verified with \texttt{leanchecker --verbose}, zero \texttt{sorry}, standard axioms \texttt{[propext, Classical.choice, Quot.sound]} only): machine-checks the core geometric, combinatorial, renormalization-group, and exact rational contraction theorems summarized in Table~\ref{tab:lean}.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Summary of machine-verified theorems in \texttt{PC90645.lean} (Lean~4.35.0 + Mathlib, zero \texttt{sorry}, verified via \texttt{leanchecker --verbose}).}
+\label{tab:lean}
+\smallskip
+\begin{tabular}{@{}ll@{}}
+\toprule
+Lean Theorem Name & Mathematical Content Verified \\
+\midrule
+\texttt{phiBcc\_mem\_bcc}, \texttt{phiBccInv\_left/right} & Bijection $\Phi : \Z^3 \xrightarrow{\sim} V_{\mathrm{bcc}}$ \\
+\texttt{phiBcc\_sweep\_dot} & $\vec{t}\cdot\Phi(x,y,z) = x+y+z$ \\
+\texttt{delaunay\_empty\_circumsphere} & Disphenoid Delaunay empty circumsphere \\
+\texttt{even\_subset\_count}, \texttt{apex\_fan\_sweep\_valid} & Apex-Fan legality on all 63 even subsets \\
+\texttt{apex\_new\_vertex\_polar}, \texttt{polar\_past\_cone\_iter} & 1-step and $\Delta t$-step Four-Polar Past-Cone Lemma \\
+\texttt{polar\_simplex\_subadditive} & 3D 4-polar simplex subadditivity \\
+\texttt{block\_rounding\_bounds} & Exact integer block-rounding inequalities \\
+\texttt{four\_witness\_dichotomy} & Universal Four-Witness Dichotomy (Lemma~\ref{lem:dichotomy}) \\
+\texttt{tblk\_le\_bound} & $t_n \le 3 L_n - 1$ for all $n \ge 1$ \\
+\texttt{rg\_doubly\_exponential\_decay} & Doubly-exponential RG decay $p_k \le p_0 \eta^{2^k-1}$ \\
+\texttt{rg\_exponential\_tail} & Geometric tail bound $p_k \le p_0 \eta^k$ \\
+\texttt{deg\_shell\_down\_bound} & Uniform shell-degree bound~\eqref{eq:deg_down} \\
+\texttt{minimal\_path\_induction} & Minimal-path weight contraction $\le \theta^k w_s/w_{\min}$ \\
+\texttt{q3\_le\_ub}, \texttt{p1\_le\_ub}--\texttt{p6\_le\_ub}, \texttt{eta6\_le\_ub} & Exact rational RG bounds at $p_0 = 3/12500$ \\
+\texttt{vitali\_finite\_rows\_contraction} & $(Mw)_m \le \frac{1}{2} w_m$ for all 9 finite rows \\
+\texttt{vitali\_infinite\_tail\_rows\_contraction} & $(Mw)_{6+r} \le \frac{1}{2} w_{6+r}$ for all $r \ge 1$ \\
+\texttt{p0\_exceeds\_target} & $10^{-4} < p_0 = 3/12500$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{KubicaPreskill2019}
+A.~Kubica and J.~Preskill,
+\emph{Cellular-automaton decoders with provable thresholds for topological codes},
+Phys.\ Rev.\ Lett.\ \textbf{123}, 020501 (2019), arXiv:1809.10145.
+
+\bibitem{VasmerBrowneKubica2021}
+M.~Vasmer, D.~E.~Browne, and A.~Kubica,
+\emph{Cellular automaton decoders for topological quantum codes with noisy measurements and beyond},
+Sci.\ Rep.\ \textbf{11}, 2027 (2021), arXiv:2004.07247.
+
+\bibitem{Toom1980}
+A.~L.~Toom,
+\emph{Stable and attractive trajectories in multicomponent systems},
+in \emph{Multicomponent Random Systems}, Advances in Probability and Related Topics, Vol.~6, Marcel Dekker, New York (1980), pp.~549--575.
+
+\bibitem{VanDenBergKesten1985}
+J.~van den Berg and H.~Kesten,
+\emph{Inequalities with applications to percolation and reliability},
+J.\ Appl.\ Probab.\ \textbf{22}, 556--569 (1985).
+
+\bibitem{GacsReif1988}
+P.~G\'acs and J.~Reif,
+\emph{A simple three-dimensional real-time reliable cellular array},
+J.\ Comput.\ Syst.\ Sci.\ \textbf{36}, 125--147 (1988).
+
+\bibitem{Harrington2004}
+J.~Harrington,
+\emph{Analysis of quantum error-correcting codes: symplectic lattice codes and toric codes},
+Ph.D.\ thesis, California Institute of Technology (2004).
+
+\bibitem{BravyiHaah2013}
+S.~Bravyi and J.~Haah,
+\emph{Quantum self-correction in the 3D cubic code model},
+Phys.\ Rev.\ Lett.\ \textbf{111}, 200501 (2013).
+
+\end{thebibliography}
+
+\end{document}
